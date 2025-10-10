@@ -73,6 +73,20 @@
       </div>
     </div>
 
+    <% if @training_model.failed? && @training_model.error_message.present? %>
+      <div class="mt-6 pt-6 border-t border-gray-200">
+        <div class="bg-red-50 border border-red-400 rounded p-4">
+          <h2 class="text-xl font-semibold text-red-800 mb-3">❌ 学習エラー</h2>
+          <div class="bg-white rounded p-3 mb-3">
+            <pre class="text-sm text-gray-800 whitespace-pre-wrap font-mono"><%= @training_model.error_message %></pre>
+          </div>
+          <p class="text-sm text-red-700">
+            <strong>対処方法:</strong> エラーメッセージを確認して問題を修正した後、下の「再学習」ボタンから学習を再実行してください。
+          </p>
+        </div>
+      </div>
+    <% end %>
+
     <% if @training_model.training_loss || @training_model.validation_loss %>
       <div class="mt-6 pt-6 border-t border-gray-200">
         <h2 class="text-xl font-semibold mb-4">学習結果</h2>
@@ -95,9 +109,9 @@
     <% end %>
   </div>
 
-  <% if @training_model.untrained? %>
+  <% if @training_model.untrained? || @training_model.failed? %>
     <div class="bg-white shadow-md rounded-lg p-6 mb-6">
-      <h2 class="text-2xl font-bold mb-4">学習開始</h2>
+      <h2 class="text-2xl font-bold mb-4"><%= @training_model.failed? ? '再学習' : '学習開始' %></h2>
 
       <%= form_with url: train_training_model_path(@training_model), method: :post do |form| %>
         <div class="grid grid-cols-3 gap-4 mb-4">

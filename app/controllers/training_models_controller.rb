@@ -43,6 +43,14 @@ class TrainingModelsController < ApplicationController
       return
     end
 
+    if @training_model.trained?
+      redirect_to @training_model, alert: 'このモデルは既に学習済みです。'
+      return
+    end
+
+    # Clear previous error message when retrying
+    @training_model.update(error_message: nil) if @training_model.failed?
+
     # Start background training job
     ModelTrainingJob.perform_later(
       @training_model.id,
