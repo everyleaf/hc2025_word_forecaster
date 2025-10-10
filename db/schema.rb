@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2025_10_10_041235) do
+ActiveRecord::Schema[8.0].define(version: 2025_10_10_043700) do
   create_table "predictions", force: :cascade do |t|
     t.integer "training_model_id", null: false
     t.text "input_text", null: false
@@ -24,6 +24,8 @@ ActiveRecord::Schema[8.0].define(version: 2025_10_10_041235) do
     t.integer "tokens_generated"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.json "input_tokens"
+    t.json "candidate_tokens"
     t.index ["created_at"], name: "index_predictions_on_created_at"
     t.index ["decoder_type"], name: "index_predictions_on_decoder_type"
     t.index ["training_model_id"], name: "index_predictions_on_training_model_id"

@@ -13,12 +13,13 @@ class PredictionsController < ApplicationController
     end
 
     @prediction = @training_model.predictions.build(
-      decoder_type: 'greedy',
-      temperature: 1.0,
-      top_k: 50,
-      top_p: 0.9,
-      beam_width: 5,
-      max_tokens: 50
+      input_text: params[:input_text],
+      decoder_type: params[:decoder_type] || 'greedy',
+      temperature: params[:temperature]&.to_f || 1.0,
+      top_k: params[:top_k]&.to_i || 50,
+      top_p: params[:top_p]&.to_f || 0.9,
+      beam_width: params[:beam_width]&.to_i || 5,
+      max_tokens: params[:max_tokens]&.to_i || 50
     )
   end
 
@@ -30,14 +31,37 @@ class PredictionsController < ApplicationController
 
     @prediction = @training_model.predictions.build(prediction_params)
 
-    # TODO: Implement actual prediction logic using ML::Inference
-    # For now, just save the prediction without generating text
-    @prediction.generated_text = "[予測結果はまだ実装されていません]"
-    @prediction.tokens_generated = 0
+    begin
+      # Execute prediction using PredictionService
+      service = PredictionService.new(@training_model)
 
-    if @prediction.save
-      redirect_to @prediction, notice: '予測が完了しました。'
-    else
+      result = service.predict(
+        @prediction.input_text,
+        decoder_type: @prediction.decoder_type,
+        temperature: @prediction.temperature,
+        top_k: @prediction.top_k,
+        top_p: @prediction.top_p,
+        beam_width: @prediction.beam_width,
+        max_tokens: @prediction.max_tokens
+      )
+
+      # Update prediction with results
+      @prediction.generated_text = result[:generated_text]
+      @prediction.input_tokens = result[:input_tokens]
+      @prediction.candidate_tokens = result[:candidate_tokens]
+      @prediction.tokens_generated = result[:tokens_generated]
+
+      if @prediction.save
+        redirect_to @prediction, notice: '予測が完了しました。'
+      else
+        render :new, status: :unprocessable_entity
+      end
+
+    rescue StandardError => e
+      Rails.logger.error "Prediction failed: #{e.message}"
+      Rails.logger.error e.backtrace.join("\n")
+
+      @prediction.errors.add(:base, "予測の実行中にエラーが発生しました: #{e.message}")
       render :new, status: :unprocessable_entity
     end
   end
