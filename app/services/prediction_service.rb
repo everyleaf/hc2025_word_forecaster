@@ -15,19 +15,52 @@ class PredictionService
     ENV['MECAB_PATH'] ||= '/opt/homebrew/lib/libmecab.dylib'
     require 'natto' unless defined?(Natto)
 
-    # Create decoder based on type
-    decoder = create_decoder(decoder_type, options)
+    # Tokenize input
+    input_tokens = @tokenizer.tokenize(input_text)
 
-    # Generate prediction
-    result = decoder.generate(input_text, max_new_tokens: options[:max_tokens] || 10, **decoder_options(decoder_type, options))
+    # Get predictions from N-gram model
+    max_tokens = options[:max_tokens] || 10
+    temperature = options[:temperature] || 1.0
+    top_k = options[:top_k] || 10
+
+    generated_tokens = []
+    current_context = input_tokens.dup
+
+    max_tokens.times do
+      # Get next token prediction
+      prediction_result = @model.predict(current_context, top_k: top_k)
+
+      break if prediction_result[:predictions].empty?
+
+      # Select next token based on decoder type
+      next_token, probability = select_next_token(
+        prediction_result[:predictions],
+        decoder_type: decoder_type,
+        temperature: temperature,
+        top_k: options[:top_k],
+        top_p: options[:top_p]
+      )
+
+      break if next_token.nil? || next_token == '<END>'
+
+      # Add to generated tokens
+      generated_tokens << {
+        token: next_token,
+        probability: probability,
+        candidates: prediction_result[:predictions].first(5) # Top 5 candidates
+      }
+
+      # Update context
+      current_context << next_token
+    end
 
     # Prepare response
     {
       input_text: input_text,
-      generated_text: result[:generated_text],
+      generated_text: generated_tokens.map { |t| t[:token] }.join(''),
       input_tokens: extract_input_tokens(input_text),
-      candidate_tokens: extract_candidate_tokens(result),
-      tokens_generated: result[:total_tokens]
+      candidate_tokens: extract_candidate_tokens(generated_tokens),
+      tokens_generated: generated_tokens.size
     }
   end
 
@@ -46,81 +79,97 @@ class PredictionService
 
     @tokenizer.load_vocab(@training_model.vocab_path)
 
-    # Load model configuration
-    require_relative '../../lib/ml/transformer'
-    require_relative '../../lib/ml/inference'
+    # Load N-gram model
+    require_relative '../../lib/ml/ngram_model'
 
-    @model = ML::Transformer.new(
-      vocab_size: @training_model.vocab_size,
-      d_model: @training_model.d_model,
-      num_heads: @training_model.num_heads,
-      num_encoder_layers: @training_model.num_encoder_layers,
-      num_decoder_layers: @training_model.num_decoder_layers,
-      d_ff: @training_model.d_ff,
-      max_len: @training_model.max_len,
-      dropout_rate: @training_model.dropout_rate
-    )
+    model_path = @training_model.model_path
 
-    # In production, you would load trained weights here
-    # For now, the model has random weights
+    unless File.exist?(model_path)
+      raise "Model file not found: #{model_path}"
+    end
+
+    @model = ML::NgramModel.load(model_path)
+
+    Rails.logger.info "Loaded N-gram model: #{@model.stats.inspect}"
   end
 
-  def create_decoder(decoder_type, options)
+  def select_next_token(predictions, decoder_type:, temperature:, top_k: nil, top_p: nil)
+    return [nil, 0.0] if predictions.empty?
+
     case decoder_type
     when 'greedy'
-      ML::Inference::GreedyDecoder.new(
-        model: @model,
-        tokenizer: @tokenizer,
-        max_length: options[:max_tokens] || 50
-      )
+      # Always select the most probable token
+      pred = predictions.first
+      [pred[:token], pred[:probability]]
+
     when 'temperature'
-      ML::Inference::TemperatureDecoder.new(
-        model: @model,
-        tokenizer: @tokenizer,
-        temperature: options[:temperature] || 1.0,
-        max_length: options[:max_tokens] || 50
-      )
+      # Sample with temperature
+      sample_with_temperature(predictions, temperature)
+
     when 'topk'
-      ML::Inference::TopKDecoder.new(
-        model: @model,
-        tokenizer: @tokenizer,
-        k: options[:top_k] || 50,
-        temperature: options[:temperature] || 1.0,
-        max_length: options[:max_tokens] || 50
-      )
+      # Sample from top K tokens
+      k = top_k || 50
+      top_predictions = predictions.first(k)
+      sample_with_temperature(top_predictions, temperature)
+
     when 'topp'
-      ML::Inference::TopPDecoder.new(
-        model: @model,
-        tokenizer: @tokenizer,
-        p: options[:top_p] || 0.9,
-        temperature: options[:temperature] || 1.0,
-        max_length: options[:max_tokens] || 50
-      )
+      # Nucleus sampling (Top-P)
+      p_threshold = top_p || 0.9
+      nucleus_predictions = nucleus_sample(predictions, p_threshold)
+      sample_with_temperature(nucleus_predictions, temperature)
+
     when 'beam'
-      ML::Inference::BeamSearchDecoder.new(
-        model: @model,
-        tokenizer: @tokenizer,
-        beam_width: options[:beam_width] || 5,
-        max_length: options[:max_tokens] || 50
-      )
+      # For N-gram, beam search is similar to greedy for single step
+      pred = predictions.first
+      [pred[:token], pred[:probability]]
+
     else
-      raise "Unknown decoder type: #{decoder_type}"
+      # Default to greedy
+      pred = predictions.first
+      [pred[:token], pred[:probability]]
     end
   end
 
-  def decoder_options(decoder_type, options)
-    case decoder_type
-    when 'temperature'
-      { temperature: options[:temperature], return_top_k: 5 }
-    when 'topk'
-      { k: options[:top_k], temperature: options[:temperature] }
-    when 'topp'
-      { p: options[:top_p], temperature: options[:temperature] }
-    when 'beam'
-      { beam_width: options[:beam_width], return_n_best: 3 }
-    else
-      {}
+  def sample_with_temperature(predictions, temperature)
+    return [nil, 0.0] if predictions.empty?
+
+    if temperature <= 0.01
+      # Greedy
+      pred = predictions.first
+      return [pred[:token], pred[:probability]]
     end
+
+    # Apply temperature
+    probs = predictions.map { |p| p[:probability] ** (1.0 / temperature) }
+    sum = probs.sum
+
+    # Normalize
+    probs = probs.map { |p| p / sum }
+
+    # Sample
+    r = rand
+    cumsum = 0.0
+    predictions.each_with_index do |pred, i|
+      cumsum += probs[i]
+      return [pred[:token], pred[:probability]] if r <= cumsum
+    end
+
+    # Fallback
+    pred = predictions.first
+    [pred[:token], pred[:probability]]
+  end
+
+  def nucleus_sample(predictions, p_threshold)
+    cumsum = 0.0
+    nucleus = []
+
+    predictions.each do |pred|
+      cumsum += pred[:probability]
+      nucleus << pred
+      break if cumsum >= p_threshold
+    end
+
+    nucleus.empty? ? [predictions.first] : nucleus
   end
 
   def extract_input_tokens(input_text)
@@ -134,29 +183,19 @@ class PredictionService
     end
   end
 
-  def extract_candidate_tokens(result)
-    return [] unless result[:tokens]
+  def extract_candidate_tokens(generated_tokens)
+    return [] if generated_tokens.empty?
 
-    # Get the last generated token with candidates
-    last_token_with_candidates = result[:tokens].reverse.find { |t| t[:candidates] }
+    # Get candidates from the last generated token
+    last_token = generated_tokens.last
+    candidates = last_token[:candidates] || []
 
-    if last_token_with_candidates && last_token_with_candidates[:candidates]
-      last_token_with_candidates[:candidates].map do |candidate|
-        {
-          token: candidate[:token],
-          id: candidate[:id],
-          probability: candidate[:probability]
-        }
-      end
-    else
-      # If no candidates, just return the generated tokens
-      result[:tokens].map do |token_info|
-        {
-          token: token_info[:token],
-          id: token_info[:id],
-          probability: token_info[:probability] || token_info[:nucleus_probability] || 0.0
-        }
-      end
+    candidates.map do |candidate|
+      {
+        token: candidate[:token],
+        id: @tokenizer.token_to_id(candidate[:token]) || 0,
+        probability: candidate[:probability]
+      }
     end
   end
 end
