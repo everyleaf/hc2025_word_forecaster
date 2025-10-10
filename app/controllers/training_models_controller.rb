@@ -7,14 +7,15 @@ class TrainingModelsController < ApplicationController
 
   def new
     @training_model = TrainingModel.new(
-      # Default configuration
-      d_model: 512,
-      num_heads: 8,
-      num_encoder_layers: 6,
-      num_decoder_layers: 6,
-      d_ff: 2048,
-      max_len: 5000,
-      dropout_rate: 0.1
+      # Default configuration (軽量設定 - N-gramモデル用)
+      # 注: num_headsはN-gramの次数として使用されます（2=bigram, 3=trigram）
+      d_model: 64,              # N-gramでは未使用（最小値）
+      num_heads: 3,             # N-gram次数（3=trigram推奨）
+      num_encoder_layers: 1,    # N-gramでは未使用（最小値）
+      num_decoder_layers: 1,    # N-gramでは未使用（最小値）
+      d_ff: 128,                # N-gramでは未使用（最小値）
+      max_len: 100,             # N-gramでは未使用（最小値）
+      dropout_rate: 0.0         # N-gramでは未使用
     )
   end
 
