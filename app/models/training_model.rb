@@ -46,8 +46,8 @@ class TrainingModel < ApplicationRecord
     update!(status: 'trained')
   end
 
-  def mark_as_failed!
-    update!(status: 'failed')
+  def mark_as_failed!(error_message = nil)
+    update!(status: 'failed', error_message: error_message)
   end
 
   # Get model configuration hash

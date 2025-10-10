@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2025_10_10_043700) do
+ActiveRecord::Schema[8.0].define(version: 2025_10_10_052034) do
   create_table "predictions", force: :cascade do |t|
     t.integer "training_model_id", null: false
     t.text "input_text", null: false
@@ -56,6 +56,7 @@ ActiveRecord::Schema[8.0].define(version: 2025_10_10_043700) do
     t.integer "epochs_trained", default: 0
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.text "error_message"
     t.index ["name"], name: "index_training_models_on_name"
     t.index ["status"], name: "index_training_models_on_status"
   end

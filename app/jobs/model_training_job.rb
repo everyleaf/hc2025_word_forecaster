@@ -21,7 +21,7 @@ class ModelTrainingJob < ApplicationJob
       texts = Text.pluck(:content)
 
       if texts.empty?
-        training_model.mark_as_failed!
+        training_model.mark_as_failed!('学習用テキストが登録されていません。テキストをアップロードしてから学習を開始してください。')
         return
       end
 
@@ -51,7 +51,7 @@ class ModelTrainingJob < ApplicationJob
       train_data = prepare_training_data(texts, tokenizer)
 
       if train_data.empty?
-        training_model.mark_as_failed!
+        training_model.mark_as_failed!('学習データの準備に失敗しました。テキストが短すぎる可能性があります。')
         return
       end
 
@@ -107,7 +107,11 @@ class ModelTrainingJob < ApplicationJob
     rescue StandardError => e
       Rails.logger.error "Training failed: #{e.message}"
       Rails.logger.error e.backtrace.join("\n")
-      training_model.mark_as_failed!
+
+      # Save error message to database
+      error_msg = "#{e.class.name}: #{e.message}\n\n最初の5行のスタックトレース:\n#{e.backtrace.first(5).join("\n")}"
+      training_model.mark_as_failed!(error_msg)
+
       raise
     end
   end
