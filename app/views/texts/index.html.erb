@@ -1,6 +1,83 @@
 <div class="container mx-auto px-4 py-8">
+  <!-- ナビゲーションセクション -->
+  <div class="bg-gradient-to-r from-blue-500 to-purple-600 rounded-lg shadow-lg p-6 mb-8">
+    <h1 class="text-3xl font-bold text-white mb-4">Word Forecaster</h1>
+    <p class="text-white text-opacity-90 mb-6">Transformer モデルによる日本語単語予測アプリケーション</p>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- テキスト管理 -->
+      <div class="bg-white rounded-lg p-4">
+        <h3 class="font-bold text-gray-800 mb-2 flex items-center">
+          <span class="text-2xl mr-2">📝</span>
+          テキスト管理
+        </h3>
+        <p class="text-sm text-gray-600 mb-3">学習用テキストをアップロード</p>
+        <div class="space-y-2">
+          <%= link_to texts_path, class: 'block text-blue-600 hover:text-blue-800 text-sm' do %>
+            → テキスト一覧
+          <% end %>
+          <%= link_to new_text_path, class: 'block text-blue-600 hover:text-blue-800 text-sm' do %>
+            → 新規アップロード
+          <% end %>
+        </div>
+      </div>
+
+      <!-- モデル管理 -->
+      <div class="bg-white rounded-lg p-4">
+        <h3 class="font-bold text-gray-800 mb-2 flex items-center">
+          <span class="text-2xl mr-2">🤖</span>
+          モデル管理
+        </h3>
+        <p class="text-sm text-gray-600 mb-3">Transformerモデルの作成・学習</p>
+        <div class="space-y-2">
+          <%= link_to training_models_path, class: 'block text-blue-600 hover:text-blue-800 text-sm' do %>
+            → モデル一覧
+          <% end %>
+          <%= link_to new_training_model_path, class: 'block text-blue-600 hover:text-blue-800 text-sm' do %>
+            → 新規作成
+          <% end %>
+        </div>
+      </div>
+
+      <!-- 予測実行 -->
+      <div class="bg-white rounded-lg p-4">
+        <h3 class="font-bold text-gray-800 mb-2 flex items-center">
+          <span class="text-2xl mr-2">🔮</span>
+          予測実行
+        </h3>
+        <p class="text-sm text-gray-600 mb-3">学習済みモデルで予測</p>
+        <div class="space-y-2">
+          <% if TrainingModel.trained.any? %>
+            <% TrainingModel.trained.recent.limit(2).each do |model| %>
+              <%= link_to new_training_model_prediction_path(model), class: 'block text-blue-600 hover:text-blue-800 text-sm truncate' do %>
+                → <%= model.name %>
+              <% end %>
+            <% end %>
+          <% else %>
+            <span class="text-sm text-gray-400">学習済みモデルなし</span>
+          <% end %>
+        </div>
+      </div>
+
+      <!-- クイックスタート -->
+      <div class="bg-white rounded-lg p-4">
+        <h3 class="font-bold text-gray-800 mb-2 flex items-center">
+          <span class="text-2xl mr-2">🚀</span>
+          クイックスタート
+        </h3>
+        <p class="text-sm text-gray-600 mb-3">使い方ガイド</p>
+        <ol class="text-xs text-gray-700 space-y-1">
+          <li>1. テキストをアップロード</li>
+          <li>2. モデルを作成</li>
+          <li>3. モデルを学習</li>
+          <li>4. 予測を実行</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+
   <div class="flex justify-between items-center mb-6">
-    <h1 class="text-3xl font-bold">テキスト一覧</h1>
+    <h2 class="text-2xl font-bold">テキスト一覧</h2>
     <%= link_to '新規テキスト追加', new_text_path, class: 'bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded' %>
   </div>
 
