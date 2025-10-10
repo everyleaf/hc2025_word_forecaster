@@ -159,14 +159,14 @@ module ML
     end
 
     # Forward pass
-    # @param query [Numo::DFloat] Query (batch_size, seq_len, d_model)
-    # @param key [Numo::DFloat] Key (batch_size, seq_len, d_model)
-    # @param value [Numo::DFloat] Value (batch_size, seq_len, d_model)
+    # @param query [Numo::DFloat] Query (batch_size, query_seq_len, d_model)
+    # @param key [Numo::DFloat] Key (batch_size, key_seq_len, d_model)
+    # @param value [Numo::DFloat] Value (batch_size, value_seq_len, d_model)
     # @param mask [Numo::DFloat, nil] Attention mask (optional)
     # @return [Array<Numo::DFloat, Numo::DFloat>] (output, attention_weights)
     def forward(query, key, value, mask: nil)
       batch_size = query.shape[0]
-      seq_len = query.shape[1]
+      query_seq_len = query.shape[1]
 
       # Linear projections: (batch, seq_len, d_model) -> (batch, seq_len, d_model)
       q = linear_transform(query, @wq)
@@ -174,9 +174,9 @@ module ML
       v = linear_transform(value, @wv)
 
       # Split into multiple heads: (batch, seq_len, d_model) -> (batch, num_heads, seq_len, d_k)
-      q = split_heads(q, batch_size, seq_len)
-      k = split_heads(k, batch_size, seq_len)
-      v = split_heads(v, batch_size, seq_len)
+      q = split_heads(q)
+      k = split_heads(k)
+      v = split_heads(v)
 
       # Apply attention for each head
       # For simplicity, we'll process heads sequentially
@@ -194,7 +194,7 @@ module ML
       end
 
       # Concatenate heads: (batch, num_heads, seq_len, d_v) -> (batch, seq_len, d_model)
-      output = combine_heads(attended_values, batch_size, seq_len)
+      output = combine_heads(attended_values, batch_size, query_seq_len)
 
       # Final linear transformation
       output = linear_transform(output, @wo)
@@ -230,10 +230,11 @@ module ML
 
     # Split into multiple heads
     # @param x [Numo::DFloat] (batch, seq_len, d_model)
-    # @param batch_size [Integer]
-    # @param seq_len [Integer]
     # @return [Numo::DFloat] (batch, num_heads, seq_len, d_k)
-    def split_heads(x, batch_size, seq_len)
+    def split_heads(x)
+      batch_size = x.shape[0]
+      seq_len = x.shape[1]
+
       # Reshape: (batch, seq_len, d_model) -> (batch, seq_len, num_heads, d_k)
       reshaped = x.reshape(batch_size, seq_len, @num_heads, @d_k)
 
