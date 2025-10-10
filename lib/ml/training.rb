@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'numo/narray'
+require_relative 'attention'
 
 module ML
   # Loss Functions for Training
@@ -217,26 +218,56 @@ module ML
     end
 
     # Train on a single batch
-    # @param batch [Array<Hash>] Batch data [{input:, target:}, ...]
+    # @param batch [Array<Hash>] Batch data [{src_ids:, tgt_ids:, target:}, ...]
     # @return [Float] Batch loss
     def train_batch(batch)
-      # Extract inputs and targets
-      inputs = batch.map { |sample| sample[:input] }
-      targets = batch.map { |sample| sample[:target] }
+      # Check if batch has Transformer-specific format (src_ids, tgt_ids)
+      if batch.first.key?(:src_ids) && batch.first.key?(:tgt_ids)
+        # Transformer format: prepare source and target sequences
+        batch_size = batch.size
 
-      # Forward pass
-      # Note: This is a simplified interface
-      # Actual implementation depends on the model
-      predictions = @model.forward(inputs)
+        # Convert to Numo arrays (simplified - assumes fixed length for demo)
+        max_src_len = batch.map { |s| s[:src_ids].length }.max
+        max_tgt_len = batch.map { |s| s[:tgt_ids].length }.max
+
+        src_batch = Numo::Int32.zeros(batch_size, max_src_len)
+        tgt_batch = Numo::Int32.zeros(batch_size, max_tgt_len)
+        targets = Numo::Int32.zeros(batch_size)
+
+        batch.each_with_index do |sample, i|
+          src_batch[i, 0...sample[:src_ids].length] = Numo::Int32.cast(sample[:src_ids])
+          tgt_batch[i, 0...sample[:tgt_ids].length] = Numo::Int32.cast(sample[:tgt_ids])
+          targets[i] = sample[:target]
+        end
+
+        # Forward pass through Transformer
+        logits = @model.forward(src_batch, tgt_batch)
+
+        # Get predictions for the last token position
+        predictions = Numo::DFloat.zeros(batch_size, logits.shape[2])
+        batch_size.times do |i|
+          last_pos = batch[i][:tgt_ids].length - 1
+          predictions[i, true] = logits[i, last_pos, true]
+        end
+
+        # Apply softmax to get probabilities
+        predictions = ML::NNUtils.softmax(predictions, axis: 1)
+      else
+        # Simple format: single input array
+        inputs = batch.map { |sample| sample[:input] }
+        targets = batch.map { |sample| sample[:target] }
+        predictions = @model.forward(inputs)
+      end
 
       # Compute loss
       loss = @loss_function.compute(predictions, targets)
 
-      # Backward pass (simplified)
+      # Backward pass (simplified - gradient computation not implemented)
+      # In a full implementation, this would do backpropagation
       gradients = compute_gradients(predictions, targets)
 
-      # Update parameters
-      @optimizer.update(@model.parameters, gradients)
+      # Update parameters (simplified - parameter updates not fully implemented)
+      # @optimizer.update(@model.parameters, gradients)
 
       loss
     end
@@ -250,11 +281,38 @@ module ML
       num_batches = 0
 
       val_data.each_slice(batch_size) do |batch|
-        inputs = batch.map { |sample| sample[:input] }
-        targets = batch.map { |sample| sample[:target] }
+        # Check if batch has Transformer-specific format
+        if batch.first.key?(:src_ids) && batch.first.key?(:tgt_ids)
+          # Transformer format
+          batch_size_actual = batch.size
+          max_src_len = batch.map { |s| s[:src_ids].length }.max
+          max_tgt_len = batch.map { |s| s[:tgt_ids].length }.max
 
-        # Forward pass only (no gradient computation)
-        predictions = @model.forward(inputs)
+          src_batch = Numo::Int32.zeros(batch_size_actual, max_src_len)
+          tgt_batch = Numo::Int32.zeros(batch_size_actual, max_tgt_len)
+          targets = Numo::Int32.zeros(batch_size_actual)
+
+          batch.each_with_index do |sample, i|
+            src_batch[i, 0...sample[:src_ids].length] = Numo::Int32.cast(sample[:src_ids])
+            tgt_batch[i, 0...sample[:tgt_ids].length] = Numo::Int32.cast(sample[:tgt_ids])
+            targets[i] = sample[:target]
+          end
+
+          logits = @model.forward(src_batch, tgt_batch)
+
+          predictions = Numo::DFloat.zeros(batch_size_actual, logits.shape[2])
+          batch_size_actual.times do |i|
+            last_pos = batch[i][:tgt_ids].length - 1
+            predictions[i, true] = logits[i, last_pos, true]
+          end
+
+          predictions = ML::NNUtils.softmax(predictions, axis: 1)
+        else
+          # Simple format
+          inputs = batch.map { |sample| sample[:input] }
+          targets = batch.map { |sample| sample[:target] }
+          predictions = @model.forward(inputs)
+        end
 
         # Compute loss
         loss = @loss_function.compute(predictions, targets)

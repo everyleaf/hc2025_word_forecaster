@@ -124,23 +124,28 @@ class ModelTrainingJob < ApplicationJob
     texts.each do |text|
       # Tokenize
       tokens = tokenizer.tokenize(text)
-      next if tokens.length < 2
+      next if tokens.length < 3 # Need at least 3 tokens for src, tgt, target
 
-      # Create input-output pairs (simplified)
-      # For each sequence, create multiple training examples
-      (0...[tokens.length - 1, 10].min).each do |i|
-        input_tokens = tokens[0..i]
-        target_token = tokens[i + 1]
+      # Create input-output pairs
+      # For Transformer: src_ids (context) -> tgt_ids (shifted sequence) -> target (next token)
+      (1...[tokens.length - 1, 10].min).each do |i|
+        src_tokens = tokens[0..i-1]      # Context tokens
+        tgt_tokens = tokens[0..i]        # Shifted tokens (for decoder input)
+        target_token = tokens[i + 1]     # Next token to predict
 
         # Encode tokens
-        input_ids = tokenizer.encode(input_tokens, add_special_tokens: true)
+        src_ids = tokenizer.encode(src_tokens, add_special_tokens: true)
+        tgt_ids = tokenizer.encode(tgt_tokens, add_special_tokens: true)
         target_id = tokenizer.token_to_id(target_token)
 
+        # Skip if encoding failed
+        next if src_ids.empty? || tgt_ids.empty? || target_id.nil?
+
         # Create training example
-        # Note: This is a simplified format
-        # In production, you'd need proper batching and padding
+        # Format: src_ids for encoder, tgt_ids for decoder, target for loss
         training_data << {
-          input: input_ids,
+          src_ids: src_ids,
+          tgt_ids: tgt_ids,
           target: target_id
         }
 
