@@ -123,7 +123,7 @@ module ML
         total_tokens: @total_tokens
       }
 
-      File.open(filepath, 'w') do |f|
+      File.open(filepath, 'wb') do |f|
         f.write(Marshal.dump(data))
       end
 
@@ -134,7 +134,7 @@ module ML
     # @param filepath [String] Path to model file
     # @return [NgramModel] Loaded model
     def self.load(filepath)
-      data = Marshal.load(File.read(filepath))
+      data = Marshal.load(File.binread(filepath))
 
       model = new(n: data[:n])
       model.instance_variable_set(:@ngrams, data[:ngrams].each_with_object(Hash.new { |h, k| h[k] = Hash.new(0) }) { |(k, v), h| h[k] = v })
