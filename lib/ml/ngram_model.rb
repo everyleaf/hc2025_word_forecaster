@@ -160,7 +160,14 @@ module ML
 
     # Backoff to shorter context when current context not found
     def backoff_predict(context, top_k: 10)
-      return predict([], top_k: top_k) if context.length <= 1
+      # If context is too short, return empty result to avoid infinite loop
+      if context.length <= 1
+        return {
+          context: context,
+          predictions: [],
+          total_candidates: 0
+        }
+      end
 
       # Try with shorter context (remove first token)
       shorter_context = context[1..]
