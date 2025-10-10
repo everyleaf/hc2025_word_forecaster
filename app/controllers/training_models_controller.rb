@@ -43,11 +43,15 @@ class TrainingModelsController < ApplicationController
       return
     end
 
-    # TODO: Implement background job for training
-    # TrainingJob.perform_later(@training_model.id)
+    # Start background training job
+    ModelTrainingJob.perform_later(
+      @training_model.id,
+      epochs: params[:epochs]&.to_i || 10,
+      batch_size: params[:batch_size]&.to_i || 32,
+      learning_rate: params[:learning_rate]&.to_f || 0.001
+    )
 
-    @training_model.mark_as_training!
-    redirect_to @training_model, notice: 'モデルの学習を開始しました。'
+    redirect_to @training_model, notice: 'モデルの学習を開始しました。バックグラウンドで実行されます。'
   end
 
   private

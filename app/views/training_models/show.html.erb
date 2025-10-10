@@ -19,9 +19,6 @@
       </div>
 
       <div class="flex space-x-2">
-        <% if @training_model.untrained? %>
-          <%= button_to '学習開始', train_training_model_path(@training_model), method: :post, class: 'bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded' %>
-        <% end %>
         <% if @training_model.trained? %>
           <%= link_to '予測実行', new_training_model_prediction_path(@training_model), class: 'bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded' %>
         <% end %>
@@ -97,6 +94,42 @@
       </div>
     <% end %>
   </div>
+
+  <% if @training_model.untrained? %>
+    <div class="bg-white shadow-md rounded-lg p-6 mb-6">
+      <h2 class="text-2xl font-bold mb-4">学習開始</h2>
+
+      <%= form_with url: train_training_model_path(@training_model), method: :post do |form| %>
+        <div class="grid grid-cols-3 gap-4 mb-4">
+          <div>
+            <%= form.label :epochs, "エポック数", class: "block text-gray-700 text-sm font-bold mb-2" %>
+            <%= form.number_field :epochs, value: 10, class: "shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline" %>
+          </div>
+
+          <div>
+            <%= form.label :batch_size, "バッチサイズ", class: "block text-gray-700 text-sm font-bold mb-2" %>
+            <%= form.number_field :batch_size, value: 32, class: "shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline" %>
+          </div>
+
+          <div>
+            <%= form.label :learning_rate, "学習率", class: "block text-gray-700 text-sm font-bold mb-2" %>
+            <%= form.number_field :learning_rate, value: 0.001, step: 0.0001, class: "shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline" %>
+          </div>
+        </div>
+
+        <div class="bg-yellow-50 border border-yellow-200 rounded p-4 mb-4">
+          <p class="text-sm text-yellow-800">
+            <strong>注意:</strong> 学習にはテキストデータが必要です。まず <%= link_to 'テキストをアップロード', texts_path, class: 'text-blue-600 hover:text-blue-800 underline' %> してください。
+          </p>
+          <p class="text-sm text-yellow-800 mt-2">
+            学習はバックグラウンドで実行されます。完了までこのページをリロードして状態を確認してください。
+          </p>
+        </div>
+
+        <%= form.submit "学習を開始", class: "bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline" %>
+      <% end %>
+    </div>
+  <% end %>
 
   <% if @predictions.any? %>
     <div class="bg-white shadow-md rounded-lg p-6">
