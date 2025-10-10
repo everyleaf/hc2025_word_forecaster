@@ -1,7 +1,7 @@
 <div class="container mx-auto px-4 py-8">
-  <h1 class="text-3xl font-bold mb-6">新規テキスト追加</h1>
+  <h1 class="text-3xl font-bold mb-6">テキストファイルアップロード</h1>
 
-  <%= form_with(model: @text, class: "bg-white shadow-md rounded px-8 pt-6 pb-8 mb-4") do |form| %>
+  <%= form_with(model: @text, class: "bg-white shadow-md rounded px-8 pt-6 pb-8 mb-4", multipart: true) do |form| %>
     <% if @text.errors.any? %>
       <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
         <h2 class="font-bold"><%= pluralize(@text.errors.count, "個のエラー") %>が発生しました:</h2>
@@ -13,19 +13,48 @@
       </div>
     <% end %>
 
-    <div class="mb-4">
-      <%= form.label :content, "テキスト内容", class: "block text-gray-700 text-sm font-bold mb-2" %>
-      <%= form.text_area :content, rows: 15, class: "shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline", placeholder: "学習用のテキストを入力してください..." %>
+    <div class="mb-6">
+      <%= form.label :file, "テキストファイル (.txt)", class: "block text-gray-700 text-sm font-bold mb-2" %>
+      <div class="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-md hover:border-gray-400 transition-colors">
+        <div class="space-y-1 text-center">
+          <svg class="mx-auto h-8 w-8 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48">
+            <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <div class="flex text-sm text-gray-600">
+            <label for="text_file" class="relative cursor-pointer bg-white rounded-md font-medium text-blue-600 hover:text-blue-500 focus-within:outline-none focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-blue-500">
+              <span>ファイルを選択</span>
+              <%= form.file_field :file, id: "text_file", class: "sr-only", accept: ".txt" %>
+            </label>
+            <p class="pl-1">またはドラッグ&ドロップ</p>
+          </div>
+          <p class="text-xs text-gray-500">.txt形式のファイルのみ</p>
+        </div>
+      </div>
+      <div id="file-info" class="mt-2 text-sm text-gray-600"></div>
     </div>
 
-    <div class="mb-6">
-      <%= form.label :source, "ソース（任意）", class: "block text-gray-700 text-sm font-bold mb-2" %>
-      <%= form.text_field :source, class: "shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline", placeholder: "例: novel.txt" %>
+    <div class="bg-blue-50 border border-blue-200 rounded p-4 mb-6">
+      <p class="text-sm text-blue-800">
+        <strong>💡 ヒント:</strong> アップロードしたファイル名が自動的にソース名として設定されます。
+      </p>
     </div>
 
     <div class="flex items-center justify-between">
-      <%= form.submit "テキストを追加", class: "bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline" %>
+      <%= form.submit "アップロード", class: "bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline" %>
       <%= link_to "キャンセル", texts_path, class: "inline-block align-baseline font-bold text-sm text-blue-500 hover:text-blue-800" %>
     </div>
   <% end %>
+
+  <script>
+    const fileInput = document.getElementById('text_file');
+    const fileInfo = document.getElementById('file-info');
+
+    fileInput.addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (file) {
+        const fileSize = (file.size / 1024).toFixed(2);
+        fileInfo.innerHTML = `<strong>選択されたファイル:</strong> ${file.name} (${fileSize} KB)`;
+      }
+    });
+  </script>
 </div>

@@ -10,10 +10,33 @@ class TextsController < ApplicationController
   end
 
   def create
-    @text = Text.new(text_params)
+    uploaded_file = params[:text][:file]
+
+    if uploaded_file.blank?
+      @text = Text.new
+      @text.errors.add(:base, 'ファイルを選択してください')
+      render :new, status: :unprocessable_entity
+      return
+    end
+
+    # ファイルの拡張子チェック
+    unless uploaded_file.content_type == 'text/plain' || uploaded_file.original_filename.end_with?('.txt')
+      @text = Text.new
+      @text.errors.add(:base, '.txt形式のファイルのみアップロード可能です')
+      render :new, status: :unprocessable_entity
+      return
+    end
+
+    # ファイル内容を読み込み
+    file_content = uploaded_file.read.force_encoding('UTF-8')
+
+    @text = Text.new(
+      content: file_content,
+      source: uploaded_file.original_filename
+    )
 
     if @text.save
-      redirect_to @text, notice: 'テキストが正常にアップロードされました。'
+      redirect_to @text, notice: "テキストファイル「#{uploaded_file.original_filename}」が正常にアップロードされました。"
     else
       render :new, status: :unprocessable_entity
     end
