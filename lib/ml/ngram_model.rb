@@ -109,9 +109,16 @@ module ML
     # Save model to file
     # @param filepath [String] Path to save file
     def save(filepath)
+      # Convert nested hashes with default procs to regular hashes
+      # Both outer and inner hashes need conversion since both have default procs
+      ngrams_serializable = @ngrams.each_with_object({}) do |(context, words), h|
+        # Convert inner hash (word counts) to plain hash without default proc
+        h[context] = words.each_with_object({}) { |(word, count), inner_h| inner_h[word] = count }
+      end
+
       data = {
         n: @n,
-        ngrams: @ngrams.to_h,
+        ngrams: ngrams_serializable,
         vocab: @vocab.to_a,
         total_tokens: @total_tokens
       }
