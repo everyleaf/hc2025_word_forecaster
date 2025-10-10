@@ -40,44 +40,48 @@ module ML
     # @return [Hash] Prediction results
     def predict(context, top_k: 10)
       # Pad context if needed
-      context = ['<START>'] * [@n - 1 - context.length, 0].max + context
+      padded_context = ['<START>'] * [@n - 1 - context.length, 0].max + context
 
       # Get last (n-1) tokens as context
-      context_key = context.last(@n - 1).join(' ')
+      context_tokens = padded_context.last(@n - 1)
 
-      # Get candidates with their counts
-      candidates = @ngrams[context_key]
+      # Try progressively shorter contexts (backoff)
+      context_length = context_tokens.length
+      while context_length >= 1
+        context_key = context_tokens.last(context_length).join(' ')
+        candidates = @ngrams[context_key]
 
-      if candidates.empty?
+        unless candidates.empty?
+          # Calculate probabilities
+          total_count = candidates.values.sum.to_f
+          predictions = candidates.map do |word, count|
+            {
+              token: word,
+              count: count,
+              probability: count / total_count
+            }
+          end
+
+          # Sort by probability and take top k
+          predictions = predictions.sort_by { |p| -p[:probability] }.take(top_k)
+
+          return {
+            context: padded_context,
+            predictions: predictions,
+            total_candidates: candidates.size,
+            context_count: total_count.to_i
+          }
+        end
+
         # Backoff: try shorter context
-        return backoff_predict(context, top_k: top_k) if @n > 2
-
-        # No prediction possible
-        return {
-          context: context,
-          predictions: [],
-          total_candidates: 0
-        }
+        context_length -= 1
       end
 
-      # Calculate probabilities
-      total_count = candidates.values.sum.to_f
-      predictions = candidates.map do |word, count|
-        {
-          token: word,
-          count: count,
-          probability: count / total_count
-        }
-      end
-
-      # Sort by probability and take top k
-      predictions = predictions.sort_by { |p| -p[:probability] }.take(top_k)
-
+      # No prediction possible
       {
-        context: context,
-        predictions: predictions,
-        total_candidates: candidates.size,
-        context_count: total_count.to_i
+        context: padded_context,
+        predictions: [],
+        total_candidates: 0
       }
     end
 
