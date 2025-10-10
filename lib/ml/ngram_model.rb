@@ -162,22 +162,6 @@ module ML
 
     private
 
-    # Backoff to shorter context when current context not found
-    def backoff_predict(context, top_k: 10)
-      # If context is too short, return empty result to avoid infinite loop
-      if context.length <= 1
-        return {
-          context: context,
-          predictions: [],
-          total_candidates: 0
-        }
-      end
-
-      # Try with shorter context (remove first token)
-      shorter_context = context[1..]
-      predict(shorter_context, top_k: top_k)
-    end
-
     # Sample a word from predictions using temperature
     def sample_word(predictions, temperature: 1.0)
       # Apply temperature to probabilities
