@@ -1,0 +1,33 @@
+<div class="container mx-auto px-4 py-8">
+  <div class="mb-6">
+    <%= link_to '← 一覧に戻る', texts_path, class: 'text-blue-500 hover:text-blue-700' %>
+  </div>
+
+  <div class="bg-white shadow-md rounded-lg p-6">
+    <div class="mb-4">
+      <h1 class="text-3xl font-bold mb-2">テキスト詳細</h1>
+      <p class="text-gray-500">ID: <%= @text.id %></p>
+    </div>
+
+    <div class="mb-4">
+      <h2 class="text-lg font-semibold text-gray-700 mb-2">ソース</h2>
+      <p class="text-gray-900"><%= @text.source || '—' %></p>
+    </div>
+
+    <div class="mb-4">
+      <h2 class="text-lg font-semibold text-gray-700 mb-2">作成日時</h2>
+      <p class="text-gray-900"><%= @text.created_at.strftime('%Y-%m-%d %H:%M:%S') %></p>
+    </div>
+
+    <div class="mb-6">
+      <h2 class="text-lg font-semibold text-gray-700 mb-2">テキスト内容</h2>
+      <div class="bg-gray-50 border border-gray-200 rounded p-4 whitespace-pre-wrap">
+        <%= @text.content %>
+      </div>
+    </div>
+
+    <div class="flex space-x-4">
+      <%= button_to '削除', @text, method: :delete, data: { confirm: '本当に削除しますか？' }, class: 'bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded' %>
+    </div>
+  </div>
+</div>

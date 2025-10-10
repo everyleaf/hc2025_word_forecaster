@@ -1,0 +1,71 @@
+class TrainingModelsController < ApplicationController
+  before_action :set_training_model, only: [:show, :destroy, :train]
+
+  def index
+    @training_models = TrainingModel.recent.page(params[:page]).per(20)
+  end
+
+  def new
+    @training_model = TrainingModel.new(
+      # Default configuration
+      d_model: 512,
+      num_heads: 8,
+      num_encoder_layers: 6,
+      num_decoder_layers: 6,
+      d_ff: 2048,
+      max_len: 5000,
+      dropout_rate: 0.1
+    )
+  end
+
+  def create
+    @training_model = TrainingModel.new(training_model_params)
+
+    if @training_model.save
+      redirect_to @training_model, notice: 'モデルが作成されました。'
+    else
+      render :new, status: :unprocessable_entity
+    end
+  end
+
+  def show
+    @predictions = @training_model.predictions.recent.limit(10)
+  end
+
+  def destroy
+    @training_model.destroy
+    redirect_to training_models_url, notice: 'モデルが削除されました。'
+  end
+
+  def train
+    if @training_model.training?
+      redirect_to @training_model, alert: 'このモデルは既に学習中です。'
+      return
+    end
+
+    # TODO: Implement background job for training
+    # TrainingJob.perform_later(@training_model.id)
+
+    @training_model.mark_as_training!
+    redirect_to @training_model, notice: 'モデルの学習を開始しました。'
+  end
+
+  private
+
+  def set_training_model
+    @training_model = TrainingModel.find(params[:id])
+  end
+
+  def training_model_params
+    params.require(:training_model).permit(
+      :name,
+      :d_model,
+      :num_heads,
+      :num_encoder_layers,
+      :num_decoder_layers,
+      :d_ff,
+      :max_len,
+      :dropout_rate
+    )
+  end
+end

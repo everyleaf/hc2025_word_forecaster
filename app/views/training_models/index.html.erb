@@ -1,0 +1,47 @@
+<div class="container mx-auto px-4 py-8">
+  <div class="flex justify-between items-center mb-6">
+    <h1 class="text-3xl font-bold">学習モデル一覧</h1>
+    <%= link_to '新規モデル作成', new_training_model_path, class: 'bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded' %>
+  </div>
+
+  <% if @training_models.any? %>
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <% @training_models.each do |model| %>
+        <div class="bg-white shadow-md rounded-lg p-6">
+          <div class="mb-4">
+            <h2 class="text-xl font-bold"><%= model.name %></h2>
+            <% status_color = case model.status
+              when 'trained' then 'bg-green-100 text-green-800'
+              when 'training' then 'bg-yellow-100 text-yellow-800'
+              when 'failed' then 'bg-red-100 text-red-800'
+              else 'bg-gray-100 text-gray-800'
+            end %>
+            <span class="inline-block px-2 py-1 text-xs font-semibold rounded <%= status_color %> mt-2">
+              <%= model.status %>
+            </span>
+          </div>
+
+          <div class="text-sm text-gray-600 mb-4">
+            <p>語彙サイズ: <%= model.vocab_size || '—' %></p>
+            <p>エポック数: <%= model.epochs_trained %></p>
+            <% if model.training_loss %>
+              <p>訓練Loss: <%= model.training_loss.round(4) %></p>
+            <% end %>
+          </div>
+
+          <div class="flex space-x-2">
+            <%= link_to '詳細', model, class: 'text-blue-600 hover:text-blue-900 text-sm font-medium' %>
+            <% if model.trained? %>
+              <%= link_to '予測', new_training_model_prediction_path(model), class: 'text-green-600 hover:text-green-900 text-sm font-medium' %>
+            <% end %>
+          </div>
+        </div>
+      <% end %>
+    </div>
+  <% else %>
+    <div class="bg-gray-100 border border-gray-300 rounded-lg p-8 text-center">
+      <p class="text-gray-600 mb-4">まだモデルが作成されていません。</p>
+      <%= link_to '最初のモデルを作成', new_training_model_path, class: 'bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded' %>
+    </div>
+  <% end %>
+</div>
