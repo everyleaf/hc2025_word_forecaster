@@ -36,6 +36,12 @@ HC2025 Word Forecasterは、日本語テキストを学習し、入力された�
 - 予測結果の詳細表示（確率分布、候補トークンなど）
 - 予測履歴の管理
 
+## 画面イメージ
+
+|トップページ|予測結果一覧|
+|--|--|
+|<img width="3014" height="1646" alt="image" src="https://github.com/user-attachments/assets/3c5e277c-cba2-4833-a5b0-870f12098b1f" /> | <img width="2978" height="1632" alt="image" src="https://github.com/user-attachments/assets/35424ec4-39e9-4703-b56d-da2e9bc434df" /> |
+
 ## アーキテクチャ
 
 ### 言語モデル
